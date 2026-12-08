@@ -15,7 +15,7 @@ permissions:
 jobs:
   ios:
     runs-on: macos-15
-    timeout-minutes: 120
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
         with:
