@@ -15,7 +15,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "CEA45E1F263519B5002FA97D"
-               BuildableName = "UTM SE.app"
+               BuildableName = "Android Local.app"
                BlueprintName = "iOS-SE"
                ReferencedContainer = "container:UTM.xcodeproj">
             </BuildableReference>
@@ -46,7 +46,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "CEA45E1F263519B5002FA97D"
-            BuildableName = "UTM SE.app"
+            BuildableName = "Android Local.app"
             BlueprintName = "iOS-SE"
             ReferencedContainer = "container:UTM.xcodeproj">
          </BuildableReference>
@@ -66,7 +66,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "CEA45E1F263519B5002FA97D"
-            BuildableName = "UTM SE.app"
+            BuildableName = "Android Local.app"
             BlueprintName = "iOS-SE"
             ReferencedContainer = "container:UTM.xcodeproj">
          </BuildableReference>

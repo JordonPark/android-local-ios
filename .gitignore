@@ -71,3 +71,6 @@ build*/
 sysroot*/
 .DS_Store
 CodeSigning.xcconfig
+
+# Android boot assets generated from the upstream image
+/AndroidGuest/
