@@ -134,8 +134,10 @@ struct VMToolbarView: View {
                             .animationUniqueID("usb", in: namespace)
                     }
                     #endif
+                    #if !WITH_ANDROID_GUEST
                     VMToolbarDriveMenuView(config: session.qemuConfig)
                         .animationUniqueID("drive", in: namespace)
+                    #endif
                     VMToolbarDisplayMenuView(state: $state)
                         .animationUniqueID("display", in: namespace)
                     Button {

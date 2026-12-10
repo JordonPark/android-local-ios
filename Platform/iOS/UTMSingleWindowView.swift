@@ -28,6 +28,7 @@ struct UTMSingleWindowView: View {
     typealias DataType = UTMData
     #endif
     private let data: DataType?
+    private let inactiveContent: (() -> AnyView)?
     @State private var session: VMSessionState?
     @State private var identifier: VMSessionState.WindowID?
 
@@ -36,12 +37,20 @@ struct UTMSingleWindowView: View {
     
     init(data: DataType? = nil) {
         self.data = data
+        self.inactiveContent = nil
+    }
+
+    init<Content: View>(data: DataType, @ViewBuilder inactiveContent: @escaping () -> Content) {
+        self.data = data
+        self.inactiveContent = { AnyView(inactiveContent()) }
     }
     
     var body: some View {
         ZStack {
             if let session = session {
                 VMWindowView(id: identifier!, isInteractive: isInteractive).environmentObject(session)
+            } else if let inactiveContent {
+                inactiveContent()
             } else if isInteractive {
                 #if WITH_REMOTE
                 RemoteContentView(remoteClientState: data!.remoteClient.state).environmentObject(data!)

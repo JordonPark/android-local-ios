@@ -25,7 +25,9 @@ final class UTMPatches {
     static func patchAll() {
         UIViewController.patchViewController()
         UIPress.patchPress()
+        #if !WITH_ANDROID_GUEST
         UIWindow.patchWindow()
+        #endif
     }
 }
 
@@ -117,6 +119,7 @@ extension UIWindow {
         }
     }
     
+    #if !WITH_ANDROID_GUEST
     /// Replacement `sendEvent(_:)` function
     /// - Parameter event: The event to dispatch.
     @objc private func _utm__sendEvent(_ event: UIEvent) {
@@ -139,4 +142,5 @@ extension UIWindow {
               with: #selector(_utm__sendEvent),
               class: Self.self)
     }
+    #endif
 }

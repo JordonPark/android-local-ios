@@ -34,7 +34,7 @@ let logger = Logger(label: "com.utmapp.UTM") { label in
 class Main {
     static var jitAvailable = true
     
-    static func main() {
+    @MainActor static func main() {
         #if (os(iOS) || os(visionOS)) && WITH_JIT
         // check if we have jailbreak
         if jb_spawn_ptrace_child(CommandLine.argc, CommandLine.unsafeArgv) {

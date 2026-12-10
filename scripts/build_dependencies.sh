@@ -673,6 +673,7 @@ ios* | visionos* )
     esac
     case $PLATFORM in
     *-tci )
+        HVF_FLAGS="--disable-hvf"
         if [ "$ARCH" == "arm64" ]; then
             TCI_BUILD_FLAGS="--enable-tcg-threaded-interpreter --target-list=aarch64-softmmu,i386-softmmu,ppc-softmmu,ppc64-softmmu,riscv64-softmmu,x86_64-softmmu,m68k-softmmu --extra-cflags=-Wno-unused-command-line-argument --extra-ldflags=-Wl,-no_deduplicate --extra-ldflags=-Wl,-random_uuid --extra-ldflags=-Wl,-no_compact_unwind"
         else

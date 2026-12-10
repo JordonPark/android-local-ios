@@ -1,33 +1,36 @@
-# Android Local for iOS
+# Android Local 1.0
 
-UTM SE v4.7.5 기반의 iPhone 실기기 테스트용 프로젝트입니다. 앱을 설치한 뒤 첫 실행에서 **Android 다운로드 및 실행**을 누르면 Android-x86 9.0-r2 이미지 약 760 MB를 내려받고 SHA-256을 검증합니다. 이후에는 저장된 이미지로 기기에서 실행하며 게스트 네트워크 어댑터는 꺼져 있습니다. Android ISO는 앱 번들과 이 저장소에 포함하지 않습니다.
+**Android 시작**을 누르면 Android-x86 9.0 홈 화면이 열립니다. 앱 서랍에서 **Local Demo**를 열고 **Tap to test**를 눌러 터치 입력을 확인할 수 있습니다. Android와 데모는 인터넷 연결 없이 실행하도록 구성했습니다.
 
-첫 실행에는 다운로드와 부팅 시간이 걸립니다. 백그라운드 상태 저장을 완료한 경우 다음 실행에서 직전 화면을 복원하도록 구성했습니다. 라이브 모드에서 변경한 데이터는 새로 부팅하면 유지되지 않습니다. iPhone의 홈 화면 표시, 터치, 상태 복원은 실기기 검증이 필요합니다. 아이폰 카메라 연결은 구현하지 않았습니다.
+Android Local은 기존 UTM SE의 QEMU TCI 인터프리터를 사용합니다. iOS에서 JIT와 하드웨어 가상화가 필요하지 않습니다. 게스트 이미지에 데모 APK를 사전 설치하며, 가져오기 UI, 게스트 네트워크, Google Play 서비스 및 Google Play 스토어는 첫 버전에서 제외합니다.
+
+## Mac에서 빌드
+
+1. Xcode 26, JDK 17, Python 3.11 이상과 Android SDK를 준비합니다. `sdkmanager "platforms;android-35" "build-tools;34.0.0"`를 실행하고 `ANDROID_SDK_ROOT`를 SDK 위치로 설정합니다.
+2. `brew install squashfs e2fsprogs` 후 e2fsprogs의 `bin`과 `sbin`을 PATH에 추가합니다. `python3 -m pip install pycdlib==1.22.0`을 실행합니다.
+3. `python3 scripts/fetch_android_guest.py`를 실행합니다. 이 스크립트는 빌드 시 원본 ISO를 받아 SHA-256을 확인하고, 데모 APK를 빌드해 게스트에 설치합니다. `AndroidGuest`의 생성된 ISO, 커널, 초기 램디스크는 Xcode 리소스로 들어갑니다.
+4. [UTM iOS 빌드 안내](Documentation/iOSDevelopment.md)에 따라 `ios-tci-arm64` sysroot를 준비합니다. Xcode에서 `UTM.xcodeproj`의 **iOS-SE** 스킴을 선택합니다. 서명에는 개발팀과 고유한 앱 Bundle ID를 사용합니다.
+
+## 실기기 확인
+
+1. 서명된 빌드를 iPhone에 설치한 뒤 비행기 모드를 켭니다.
+2. **Android 시작**을 누르고 홈 화면이 나타나는지 확인합니다. 첫 부팅 시간과 기기 모델, iOS 버전을 기록합니다.
+3. 앱 서랍의 **Local Demo**를 엽니다. Android 버전이 표시되고 **Tap to test**를 누를 때 카운터가 증가하는지 확인합니다.
+4. 앱 종료와 재실행, 세로와 가로 화면, 낮은 저장 공간과 메모리에서 실행을 확인합니다.
+
+## App Review 메모 초안
+
+> Android Local boots a bundled Android-x86 guest using a software CPU interpreter on the iPhone. Boot runs offline and requires no iOS JIT or hypervisor support. To review the app, turn on Airplane Mode, tap “Android 시작” (Start Android), and wait for the Android launcher. Open the app drawer, select “Local Demo,” and tap “Tap to test.” The counter should increase.
+
+첫 심사 전에 배포 바이너리와 게스트에 포함된 구성 요소의 재배포 조건 및 해당 소스 제공 방법을 확인합니다. 앱 번들 안에서 실행되는 OS와 데모의 범위는 심사 메모에 공개합니다. [Apple 앱 심사 지침 2.1, 2.5.2, 4.7 및 5.2](https://developer.apple.com/app-store/review/guidelines/)
 
 ## GitHub Actions와 TestFlight
 
-- `main`에 푸시하면 macOS에서 iOS 아카이브를 빌드하고 Android ISO가 번들에 없는지 검사합니다.
-- TestFlight에 올리려면 App Store Connect에 이 앱의 별도 레코드를 준비하고 GitHub의 **Settings → Secrets and variables → Actions**에 아래 값을 설정합니다. 앱 레코드와 `ANDROID_BUNDLE_ID`가 일치해야 합니다.
+`main` 빌드는 macOS에서 서명 없는 아카이브를 만들고, 앱에 포함된 게스트 이미지와 Info.plist를 검사합니다. 내부 TestFlight 업로드는 **Actions → Android Local iOS → Run workflow**에서 `upload_to_testflight`를 명시적으로 선택한 경우에 실행합니다.
 
-| 종류 | 이름 | 값 |
-|---|---|---|
-| Variable | `ANDROID_BUNDLE_ID` | Android Local 앱 전용 Bundle ID |
-| Variable | `APPLE_TEAM_ID` | Apple Developer Team ID |
-| Variable | `ASC_KEY_ID` | App Store Connect 팀 API 키 ID |
-| Variable | `ASC_ISSUER_ID` | App Store Connect 발급자 ID |
-| Secret | `ASC_PRIVATE_KEY` | 팀 API 키 `.p8` 파일 내용 |
+리포지터리 변수 `ANDROID_BUNDLE_ID`, `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`와 시크릿 `ASC_PRIVATE_KEY`가 필요합니다. App Store Connect의 앱 레코드와 Bundle ID가 일치해야 합니다. [Apple 빌드 업로드 가이드](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/)
 
-설정한 후 **Actions → Android Local iOS → Run workflow**에서 `upload_to_testflight`를 선택합니다. Apple이 빌드를 처리하면 TestFlight 내부 테스트에서 사용할 수 있습니다. [Apple 빌드 업로드 가이드](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/)
+## 소스
 
-## Mac에서 개발 빌드
-
-1. Python 3.11 이상에서 `python3 -m pip install pycdlib==1.22.0`과 `python3 scripts/fetch_android_guest.py`를 실행해 커널과 초기 램디스크를 준비합니다.
-2. [UTM iOS 빌드 안내](Documentation/iOSDevelopment.md)에 따라 `ios-tci-arm64` sysroot를 준비합니다.
-3. `CodeSigning.xcconfig.sample`을 `CodeSigning.xcconfig`로 복사하고 `DEVELOPMENT_TEAM`과 고유한 `PRODUCT_BUNDLE_PREFIX`를 설정합니다. 앱의 식별자는 `<prefix>.AndroidLocal`입니다.
-4. Xcode의 `iOS-SE` 스킴에서 iPhone을 대상으로 실행합니다. 이미지를 받은 뒤 앱을 종료하고 비행기 모드에서 다시 열어 Android 화면과 입력을 확인합니다.
-
-## 업스트림과 이미지 출처
-
-- [UTM v4.7.5 소스](https://github.com/utmapp/UTM/tree/v4.7.5) · [QEMU 라이선스](https://github.com/qemu/qemu/blob/master/LICENSE)
-- [Android-x86 9.0-r2 이미지와 소스 안내](https://www.android-x86.org/releases/releasenote-9-0-r2.html)
-- Apple 심사 지침은 PC 에뮬레이터의 게임 다운로드를 별도로 다룹니다. Android OS 다운로드에 대한 별도 승인은 확인하지 않았습니다. [Apple 앱 심사 가이드라인](https://developer.apple.com/app-store/review/guidelines/)
+- [UTM v4.7.5](https://github.com/utmapp/UTM/tree/v4.7.5) 및 [QEMU 소스와 라이선스](https://github.com/qemu/qemu)
+- [Android-x86 9.0-r2 릴리스 및 소스 안내](https://www.android-x86.org/releases/releasenote-9-0-r2.html)

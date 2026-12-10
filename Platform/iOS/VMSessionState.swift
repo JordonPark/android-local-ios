@@ -422,7 +422,11 @@ extension VMSessionState: CSUSBManagerDelegate {
 
 extension VMSessionState {
     private var shouldRunInBackground: Bool {
+        #if WITH_ANDROID_GUEST
+        false
+        #else
         UserDefaults.standard.bool(forKey: "RunInBackground")
+        #endif
     }
 
     private var shouldAutosaveBackground: Bool {
@@ -430,6 +434,7 @@ extension VMSessionState {
     }
 
     func start(options: UTMVirtualMachineStartOptions = []) {
+        #if !WITH_ANDROID_GUEST
         let audioSession = AVAudioSession.sharedInstance()
         do {
             let preferDeviceMicrophone = UserDefaults.standard.bool(forKey: "PreferDeviceMicrophone")
@@ -442,6 +447,7 @@ extension VMSessionState {
         } catch {
             logger.warning("Error starting audio session: \(error.localizedDescription)")
         }
+        #endif
         Self.allActiveSessions[id] = self
         showWindow()
         if vm.state == .paused {
@@ -479,7 +485,7 @@ extension VMSessionState {
         Self.allActiveSessions.removeValue(forKey: id)
         closeWindows()
 
-        #if WITH_SOLO_VM
+        #if WITH_SOLO_VM && !WITH_ANDROID_GUEST
         // animate to home screen
         let app = UIApplication.shared
         app.performSelector(onMainThread: #selector(suspend), with: nil, waitUntilDone: true)
