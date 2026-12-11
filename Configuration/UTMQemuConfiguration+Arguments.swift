@@ -99,6 +99,12 @@ import Virtualization // for getting network interfaces
 
     /// Special arguments should disable use of bootindex
     private var shouldDisableBootIndex: Bool {
+        #if WITH_ANDROID_GUEST
+        // QEMU reserves bootindex 0 for a directly loaded x86 kernel.
+        if isPcCompatible && drives.contains(where: { $0.imageType == .linuxKernel && !$0.isExternal && $0.imageURL != nil }) {
+            return true
+        }
+        #endif
         // currently, we only identified this issue in PPC machines
         guard system.architecture == .ppc || system.architecture == .ppc64 else {
             return false
