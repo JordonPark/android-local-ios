@@ -107,14 +107,20 @@ struct VMWindowView: View {
                     }
                     #endif
                 }
-            }.background(Color.black)
+            }
+            .background(Color.black)
+            #if !WITH_ANDROID_GUEST
             .ignoresSafeArea()
+            #endif
             #if !os(visionOS)
             if isInteractive && state.isRunning {
                 VMToolbarView(state: $state)
             }
             #endif
         }
+        #if WITH_ANDROID_GUEST
+        .background(Color.black.ignoresSafeArea())
+        #endif
         .modifier(VMToolbarOrnamentModifier(state: $state))
         .statusBarHidden(true)
         .alert(item: $state.alert, content: { type in

@@ -168,11 +168,16 @@ extension UTMApp {
         config.qemu.hasUefiBoot = false
         config.qemu.hasHypervisor = false
         config.qemu.hasRNGDevice = false
+        // Keep the graphics adapter and guest mode matched to the bundled checkpoint.
         config.qemu.additionalArguments = [
+            QEMUArgument("-global"),
+            QEMUArgument("VGA.xres=600"),
+            QEMUArgument("-global"),
+            QEMUArgument("VGA.yres=1200"),
             QEMUArgument("-serial"),
             QEMUArgument("null"),
             QEMUArgument("-append"),
-            QEMUArgument(#""root=/dev/ram0 vmalloc=192M quiet SETUPWIZARD=0 SRC= DATA= console=ttyS0 tsc=unstable clocksource=acpi_pm nolapic_timer nohz=off highres=off""#)
+            QEMUArgument(#""root=/dev/ram0 vmalloc=192M quiet SETUPWIZARD=0 SRC= DATA= console=ttyS0 tsc=unstable clocksource=acpi_pm nolapic_timer nohz=off highres=off video=Virtual-1:600x1200""#)
         ]
         config.serials = []
         config.networks = []

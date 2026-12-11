@@ -16,8 +16,14 @@ DEMO_PACKAGE = "com.jordonpark.androidlocal.demo"
 DEMO = f"{DEMO_PACKAGE}/.DemoActivity"
 HOME = "am start -W -a android.intent.action.MAIN -c android.intent.category.HOME"
 ACTIVE_HOME = b"com.android.launcher3/"
+# Match UTMApp.configureAndroid. These are guest pixels, not iPhone display points.
+DISPLAY_WIDTH = 600
+DISPLAY_HEIGHT = 1200
+DISPLAY_DENSITY = 240
+DISPLAY_MODE = f"{DISPLAY_WIDTH}x{DISPLAY_HEIGHT}"
 KERNEL_ARGS = ("root=/dev/ram0 vmalloc=192M quiet SETUPWIZARD=0 SRC= DATA="
-               " console=ttyS0 tsc=unstable clocksource=acpi_pm nolapic_timer nohz=off highres=off")
+               " console=ttyS0 tsc=unstable clocksource=acpi_pm nolapic_timer nohz=off highres=off"
+               f" video=Virtual-1:{DISPLAY_MODE}")
 
 
 def qemu_arguments(qemu, firmware, work, capture, state):
@@ -28,6 +34,7 @@ def qemu_arguments(qemu, firmware, work, capture, state):
     args = [
         qemu, "-L", firmware, "-nodefaults", "-vga", "none", "-nic", "none",
         "-display", "none", "-device", "VGA",
+        "-global", f"VGA.xres={DISPLAY_WIDTH}", "-global", f"VGA.yres={DISPLAY_HEIGHT}",
         "-machine", "pc-q35-10.0,vmport=off,i8042=off,hpet=off",
         "-accel", accel, "-cpu", cpu, "-smp", "cpus=1,sockets=1,cores=1,threads=1",
         "-m", "1024", "-global", "PIIX4_PM.disable_s3=1",
@@ -123,7 +130,7 @@ def has_home_background(frame_data):
     # Sample the stock purple wallpaper between the launcher's search bar and dock.
     _, dimensions, _, pixels = frame_data.split(b"\n", 3)
     width, height = map(int, dimensions.split())
-    if len(pixels) != width * height * 3:
+    if (width, height) != (DISPLAY_WIDTH, DISPLAY_HEIGHT) or len(pixels) != width * height * 3:
         return False
     samples = []
     for row in range(3, 7):
@@ -141,13 +148,15 @@ def capture_home_frame(monitor, work):
         if has_home_background(reference):
             return reference
         time.sleep(0.5)
-    raise RuntimeError("Android Launcher started without drawing its wallpaper")
+    raise RuntimeError("Android did not draw the portrait launcher with its wallpaper")
 
 
 def capture(console, monitor, work, state):
     console.read_until(b"console:/ #", 90)
     console.command('while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done', 180)
-    console.command("settings put system screen_off_timeout 1800000")
+    require(console.command("wm size"), f"Physical size: {DISPLAY_MODE}".encode())
+    console.command(f"wm density {DISPLAY_DENSITY}; settings put system screen_off_timeout 1800000")
+    require(console.command("wm density"), f"Override density: {DISPLAY_DENSITY}".encode())
     # Warm the demo while leaving the running launcher and wallpaper service intact.
     # The offline image contains a fixed package set and has no app updates.
     console.command("setprop pm.dexopt.disable_bg_dexopt true; "
@@ -195,7 +204,7 @@ def validate(console, monitor, work, reference, check_demo):
         time.sleep(0.1)
     restored = frame(monitor, work, "home.ppm")
     if not has_home_background(restored):
-        raise RuntimeError("The restored Android launcher is missing its wallpaper")
+        raise RuntimeError("The restored Android launcher is missing its portrait display or wallpaper")
     # Allow the status clock and minor launcher animations to differ.
     baseline = reference[::16]
     different = sum(a != b for a, b in zip(baseline, restored[::16]))

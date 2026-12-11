@@ -26,6 +26,9 @@
 #import "VMKeyboardView.h"
 #import "UTMLogging.h"
 #import "CSDisplay.h"
+#if WITH_ANDROID_GUEST
+#import "CSCursor.h"
+#endif
 #import "UTM-Swift.h"
 @import CocoaSpiceRenderer;
 
@@ -191,6 +194,11 @@ static const NSInteger kResizeTimeoutSecs = 5;
 
 - (void)enterLive {
     [super enterLive];
+#if WITH_ANDROID_GUEST
+    // Select absolute input before the first tap or swipe on the Android launcher.
+    self.vmDisplay.cursor.isInhibited = YES;
+    [self.delegate requestInputTablet:YES];
+#endif
     self.prefersPointerLocked = YES;
     self.view.window.isIndirectPointerTouchIgnored = YES;
     if (self.delegate.qemuDisplayIsDynamicResolution && self.isDynamicResolutionSupported) {
