@@ -16,6 +16,9 @@
 
 import SwiftUI
 import AppIntents
+#if WITH_ANDROID_GUEST
+import os
+#endif
 
 @MainActor
 struct UTMApp: App {
@@ -75,6 +78,8 @@ struct UTMApp: App {
 #if WITH_ANDROID_GUEST
 extension UTMApp {
     private static let androidISOName = "android-local-guest.iso"
+    private static let androidVMMemoryMiB = 1024
+    private static let androidTranslationCacheMiB = 64
 
     private var androidSetupView: some View {
         ZStack {
@@ -106,12 +111,24 @@ extension UTMApp {
         defer { androidLaunchInProgress = false }
         androidLaunchError = nil
         do {
+            let availableMemoryMiB = os_proc_available_memory() / 1_048_576
+            let minimumMemoryMiB = Self.androidVMMemoryMiB + Self.androidTranslationCacheMiB + 256
+            guard availableMemoryMiB == 0 || availableMemoryMiB >= minimumMemoryMiB else {
+                androidLaunchError = "Android를 시작할 메모리가 부족합니다. 다른 앱을 정리한 뒤 다시 시도하세요."
+                return
+            }
+            let drives = try [
+                androidDrive(bundledResource("kernel"), type: .linuxKernel),
+                androidDrive(bundledResource("initrd.img"), type: .linuxInitrd),
+                androidDrive(bundledResource(Self.androidISOName), type: .cd, interface: .ide)
+            ]
             await data.listRefresh()
-            let name = "Android Local Demo 1"
+            let name = "Android Local Offline"
             if let existing = data.virtualMachines.first(where: {
                 $0.isLoaded && !$0.isShortcut && $0.config?.information.name == name
-            }) {
-                data.run(vm: existing)
+            }), let config = existing.config as? UTMQemuConfiguration {
+                config.drives = drives
+                data.run(vm: existing, options: .bootDisposibleMode)
                 androidSessionRequested = true
                 return
             }
@@ -122,7 +139,8 @@ extension UTMApp {
             config.system.target = QEMUTarget_i386.q35
             config.reset(forArchitecture: .i386, target: QEMUTarget_i386.q35)
             config.system.cpu = QEMUCPU_i386.max
-            config.system.memorySize = 1536
+            config.system.memorySize = Self.androidVMMemoryMiB
+            config.system.jitCacheSize = Self.androidTranslationCacheMiB
             config.system.cpuCount = 1
             config.qemu.hasUefiBoot = false
             config.qemu.hasHypervisor = false
@@ -138,19 +156,13 @@ extension UTMApp {
             display.hardware = QEMUDisplayDevice_i386.VGA
             display.isDynamicResolution = false
             config.displays = [display]
-            // QEMU stores the suspended VM state in a writable QCOW2 drive.
-            var stateDrive = UTMQemuConfigurationDrive()
-            stateDrive.imageType = .disk
-            stateDrive.interface = .virtio
-            stateDrive.sizeMib = 64
-            config.drives = try [
-                androidDrive(bundledResource("kernel"), type: .linuxKernel),
-                androidDrive(bundledResource("initrd.img"), type: .linuxInitrd),
-                androidDrive(bundledResource(Self.androidISOName), type: .cd, interface: .ide),
-                stateDrive
-            ]
             let vm = try await data.create(config: config)
-            data.run(vm: vm)
+            guard let savedConfig = vm.config as? UTMQemuConfiguration else {
+                throw VMDataError.virtualMachineNotLoaded
+            }
+            // Attach the read-only resources after saving so UTM can read the app bundle directly.
+            savedConfig.drives = drives
+            data.run(vm: vm, options: .bootDisposibleMode)
             androidSessionRequested = true
         } catch {
             androidLaunchError = "Android를 시작하지 못했습니다. \(error.localizedDescription)"

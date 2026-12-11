@@ -97,6 +97,15 @@ struct VMWindowView: View {
                         .font(.system(size: 128))
                         .vibrancyEffect()
                         .vibrancyEffectStyle(.label)
+                    #if WITH_ANDROID_GUEST
+                    if state.isBusy {
+                        Text("Android 시작 중")
+                            .font(.footnote)
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                            .padding(.bottom, 32)
+                    }
+                    #endif
                 }
             }.background(Color.black)
             .ignoresSafeArea()
