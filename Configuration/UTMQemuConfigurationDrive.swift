@@ -62,7 +62,8 @@ struct UTMQemuConfigurationDrive: UTMConfigurationDrive {
         case isReadOnly = "ReadOnly"
     }
     
-    init() {
+    init(id: String = UUID().uuidString) {
+        self.id = id
     }
     
     init(from decoder: Decoder) throws {

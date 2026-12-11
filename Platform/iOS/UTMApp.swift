@@ -23,6 +23,7 @@ import os
 @MainActor
 struct UTMApp: App {
     #if WITH_ANDROID_GUEST
+    @State private var androidAutoLaunchAttempted = false
     @State private var androidLaunchInProgress = false
     @State private var androidSessionRequested = false
     @State private var androidLaunchError: String?
@@ -60,6 +61,11 @@ struct UTMApp: App {
             UTMSingleWindowView(data: data) {
                 androidSetupView
             }
+            .task {
+                guard !androidAutoLaunchAttempted else { return }
+                androidAutoLaunchAttempted = true
+                await startAndroid()
+            }
             .onReceive(NotificationCenter.default.publisher(for: .vmSessionEnded)) { _ in
                 androidSessionRequested = false
             }
@@ -78,6 +84,8 @@ struct UTMApp: App {
 #if WITH_ANDROID_GUEST
 extension UTMApp {
     private static let androidISOName = "android-local-guest.iso"
+    private static let androidHomeStateName = "android-home.state"
+    private static let androidTarget = QEMUTarget_i386.pc_q35_10_0
     private static let androidVMMemoryMiB = 1024
     private static let androidTranslationCacheMiB = 64
 
@@ -86,17 +94,13 @@ extension UTMApp {
             Color(uiColor: .systemBackground).ignoresSafeArea()
             VStack(spacing: 16) {
                 Text("Android Local").font(.title.bold())
-                if androidLaunchInProgress || androidSessionRequested {
-                    ProgressView("Android 시작 준비 중")
+                if !androidAutoLaunchAttempted || androidLaunchInProgress || androidSessionRequested {
+                    ProgressView("Android 홈 화면 여는 중")
                 } else {
-                    Text("Android 홈 화면이 열리면 앱 목록에서 Local Demo를 실행하세요. 첫 부팅에는 시간이 걸릴 수 있습니다.")
-                        .foregroundStyle(.secondary)
                     if let androidLaunchError {
                         Text(androidLaunchError).foregroundStyle(.red)
                     }
-                    Button("Android 시작") {
-                        guard !androidLaunchInProgress else { return }
-                        androidLaunchInProgress = true
+                    Button("다시 열기") {
                         Task { await startAndroid() }
                     }
                     .buttonStyle(.borderedProminent)
@@ -108,6 +112,8 @@ extension UTMApp {
     }
 
     private func startAndroid() async {
+        guard !androidLaunchInProgress, !androidSessionRequested else { return }
+        androidLaunchInProgress = true
         defer { androidLaunchInProgress = false }
         androidLaunchError = nil
         do {
@@ -117,56 +123,66 @@ extension UTMApp {
                 androidLaunchError = "Android를 시작할 메모리가 부족합니다. 다른 앱을 정리한 뒤 다시 시도하세요."
                 return
             }
+            let homeState = try bundledResource(Self.androidHomeStateName)
             let drives = try [
                 androidDrive(bundledResource("kernel"), type: .linuxKernel),
                 androidDrive(bundledResource("initrd.img"), type: .linuxInitrd),
-                androidDrive(bundledResource(Self.androidISOName), type: .cd, interface: .ide)
+                androidDrive(bundledResource(Self.androidISOName), type: .cd, interface: .ide, id: "android")
             ]
             await data.listRefresh()
             let name = "Android Local Offline"
+            let vm: VMData
             if let existing = data.virtualMachines.first(where: {
                 $0.isLoaded && !$0.isShortcut && $0.config?.information.name == name
-            }), let config = existing.config as? UTMQemuConfiguration {
-                config.drives = drives
-                data.run(vm: existing, options: .bootDisposibleMode)
-                androidSessionRequested = true
-                return
+            }) {
+                vm = existing
+            } else {
+                let config = UTMQemuConfiguration()
+                config.information.name = name
+                configureAndroid(config)
+                vm = try await data.create(config: config)
             }
-
-            let config = UTMQemuConfiguration()
-            config.information.name = name
-            config.system.architecture = .i386
-            config.system.target = QEMUTarget_i386.q35
-            config.reset(forArchitecture: .i386, target: QEMUTarget_i386.q35)
-            config.system.cpu = QEMUCPU_i386.max
-            config.system.memorySize = Self.androidVMMemoryMiB
-            config.system.jitCacheSize = Self.androidTranslationCacheMiB
-            config.system.cpuCount = 1
-            config.qemu.hasUefiBoot = false
-            config.qemu.hasHypervisor = false
-            config.qemu.additionalArguments = [
-                QEMUArgument("-append"),
-                QEMUArgument(#""root=/dev/ram0 vmalloc=192M quiet SETUPWIZARD=0 SRC= DATA=""#)
-            ]
-            config.networks = []
-            config.sound = []
-            config.sharing = .init()
-
-            var display = UTMQemuConfigurationDisplay()
-            display.hardware = QEMUDisplayDevice_i386.VGA
-            display.isDynamicResolution = false
-            config.displays = [display]
-            let vm = try await data.create(config: config)
-            guard let savedConfig = vm.config as? UTMQemuConfiguration else {
+            guard let config = vm.config as? UTMQemuConfiguration else {
                 throw VMDataError.virtualMachineNotLoaded
             }
-            // Attach the read-only resources after saving so UTM can read the app bundle directly.
-            savedConfig.drives = drives
-            data.run(vm: vm, options: .bootDisposibleMode)
+            // Apply the current checkpoint's hardware to both new and existing installations.
+            configureAndroid(config)
+            config.drives = drives
+            config.androidHomeStateURL = homeState
             androidSessionRequested = true
+            data.run(vm: vm, options: .bootDisposibleMode)
         } catch {
-            androidLaunchError = "Android를 시작하지 못했습니다. \(error.localizedDescription)"
+            androidLaunchError = "Android 홈 화면을 열지 못했습니다. \(error.localizedDescription)"
         }
+    }
+
+    private func configureAndroid(_ config: UTMQemuConfiguration) {
+        config.system.architecture = .i386
+        config.system.target = Self.androidTarget
+        config.reset(forArchitecture: .i386, target: Self.androidTarget)
+        config.system.cpu = QEMUCPU_i386.Nehalem
+        config.system.cpuFlagsRemove = [QEMUCPUFlag_i386.lm]
+        config.system.memorySize = Self.androidVMMemoryMiB
+        config.system.jitCacheSize = Self.androidTranslationCacheMiB
+        config.system.cpuCount = 1
+        config.qemu.hasUefiBoot = false
+        config.qemu.hasHypervisor = false
+        config.qemu.hasRNGDevice = false
+        config.qemu.additionalArguments = [
+            QEMUArgument("-serial"),
+            QEMUArgument("null"),
+            QEMUArgument("-append"),
+            QEMUArgument(#""root=/dev/ram0 vmalloc=192M quiet SETUPWIZARD=0 SRC= DATA= console=ttyS0 tsc=unstable clocksource=acpi_pm nolapic_timer nohz=off highres=off""#)
+        ]
+        config.serials = []
+        config.networks = []
+        config.sound = []
+        config.sharing = .init()
+
+        var display = UTMQemuConfigurationDisplay()
+        display.hardware = QEMUDisplayDevice_i386.VGA
+        display.isDynamicResolution = false
+        config.displays = [display]
     }
 
     private func bundledResource(_ filename: String) throws -> URL {
@@ -181,9 +197,10 @@ extension UTMApp {
     private func androidDrive(
         _ url: URL,
         type: QEMUDriveImageType,
-        interface: QEMUDriveInterface = .none
+        interface: QEMUDriveInterface = .none,
+        id: String = UUID().uuidString
     ) -> UTMQemuConfigurationDrive {
-        var drive = UTMQemuConfigurationDrive()
+        var drive = UTMQemuConfigurationDrive(id: id)
         drive.imageURL = url
         drive.imageType = type
         drive.interface = interface

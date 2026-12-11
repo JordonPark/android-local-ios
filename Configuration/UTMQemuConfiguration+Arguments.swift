@@ -123,6 +123,14 @@ import Virtualization // for getting network interfaces
     @QEMUArgumentBuilder var allArguments: [QEMUArgument] {
         generatedArguments
         userArguments
+        #if WITH_ANDROID_GUEST
+        if let homeState = androidHomeStateURL {
+            f("-incoming")
+            "file:"
+            homeState
+            f()
+        }
+        #endif
     }
     
     /// Only UTM generated arguments.

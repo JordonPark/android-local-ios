@@ -13,7 +13,52 @@ permissions:
   contents: read
 
 jobs:
+  android-home:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android image and QEMU build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y squashfs-tools e2fsprogs libglib2.0-dev libpixman-1-dev ninja-build
+          python3 -m pip install pycdlib==1.22.0 'meson>=1.5.0' pycotap==1.3.1
+          export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;34.0.0"
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/android-home-qemu
+          key: android-home-qemu-ubuntu24-${{ runner.arch }}-${{ hashFiles('patches/sources', 'scripts/build_android_home.sh', 'scripts/android_home_capture.patch') }}
+      - name: Prepare the offline guest and capture its home screen
+        run: |
+          export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          python3 scripts/fetch_android_guest.py
+          bash scripts/build_android_home.sh "$RUNNER_TEMP/android-home-qemu"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-home-assets
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 1
+          path: |
+            AndroidGuest/kernel
+            AndroidGuest/initrd.img
+            AndroidGuest/android-local-guest.iso
+            AndroidGuest/android-home.state
+
   ios:
+    needs: android-home
     runs-on: macos-15
     timeout-minutes: 240
     steps:
@@ -42,23 +87,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
       - name: Install Python dependencies
         run: |
           python3 -m pip install six pyparsing pycdlib==1.22.0 distlib==0.3.9 'meson>=1.5.0' pycotap==1.3.1
           python3 -c 'from distlib.version import LegacyMatcher; import mesonbuild, pycotap'
-      - name: Prepare the offline guest and bundled demo
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: '1'
-        run: |
-          brew install squashfs e2fsprogs
-          export PATH="$(brew --prefix e2fsprogs)/sbin:$(brew --prefix e2fsprogs)/bin:$PATH"
-          export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
-          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;34.0.0"
-          python3 scripts/fetch_android_guest.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-home-assets
+          path: AndroidGuest
       - name: Restore the UTM SE sysroot
         id: sysroot
         uses: actions/cache/restore@v4
@@ -103,6 +139,7 @@ jobs:
           test -f "$app/kernel"
           test -f "$app/initrd.img"
           cmp AndroidGuest/android-local-guest.iso "$app/android-local-guest.iso"
+          cmp AndroidGuest/android-home.state "$app/android-home.state"
           test ! -f "$app/android-x86-9.0-r2.iso"
           for key in UIFileSharingEnabled CFBundleDocumentTypes CFBundleURLTypes UIBackgroundModes NSLocalNetworkUsageDescription; do
             if /usr/libexec/PlistBuddy -c "Print :$key" "$app/Info.plist" >/dev/null 2>&1; then

@@ -1,0 +1,25 @@
+diff --git a/hw/i386/pc_q35.c b/hw/i386/pc_q35.c
+--- a/hw/i386/pc_q35.c
++++ b/hw/i386/pc_q35.c
+@@ -193,3 +193,5 @@ static void pc_q35_init(MachineState *machine)
+     if (kvm_enabled()) {
+-        kvmclock_create(pcmc->kvmclock_create_always);
++        /* Omit the KVM-only clock device when the capture CPU does not
++         * advertise it. The iOS TCG receiver has no such device. */
++        kvmclock_create(false);
+     }
+diff --git a/target/i386/machine.c b/target/i386/machine.c
+--- a/target/i386/machine.c
++++ b/target/i386/machine.c
+@@ -221,6 +221,11 @@ static int cpu_pre_save(void *opaque)
+     X86CPU *cpu = opaque;
+     CPUX86State *env = &cpu->env;
+     int i;
++    /* KVM caches the busy TSS type in TR. TCG sets the busy bit in the
++     * GDT entry but keeps its cached TR type available. */
++    if (kvm_enabled()) {
++        env->tr.flags &= ~DESC_TSS_BUSY_MASK;
++    }
+     env->v_tpr = env->int_ctl & V_TPR_MASK;
+     /* FPU */
+     env->fpus_vmstate = (env->fpus & ~0x3800) | (env->fpstt & 0x7) << 11;

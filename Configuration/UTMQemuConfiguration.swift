@@ -48,6 +48,11 @@ final class UTMQemuConfiguration: UTMConfiguration {
     /// All audio devices
     @Published var _sound: [UTMQemuConfigurationSound] = []
     
+    #if WITH_ANDROID_GUEST
+    /// The read-only, build-matched Android home state supplied at launch.
+    var androidHomeStateURL: URL?
+    #endif
+
     /// True if configuration is migrated from a legacy config. Not saved.
     private(set) var isLegacy: Bool = false
     

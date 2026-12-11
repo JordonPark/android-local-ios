@@ -10,6 +10,7 @@
 		AD1000000000000000000001 /* kernel in Resources */ = {isa = PBXBuildFile; fileRef = AD1000000000000000000002 /* kernel */; };
 		AD1000000000000000000003 /* initrd.img in Resources */ = {isa = PBXBuildFile; fileRef = AD1000000000000000000004 /* initrd.img */; };
 		AD1000000000000000000005 /* android-local-guest.iso in Resources */ = {isa = PBXBuildFile; fileRef = AD1000000000000000000006 /* android-local-guest.iso */; };
+		AD1000000000000000000007 /* android-home.state in Resources */ = {isa = PBXBuildFile; fileRef = AD1000000000000000000008 /* android-home.state */; };
 		03FA9C722B9BBDB000C53A5A /* UTMConfigurationHostNetwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03FA9C712B9BBDB000C53A5A /* UTMConfigurationHostNetwork.swift */; };
 		03FA9C732B9BBDB000C53A5A /* UTMConfigurationHostNetwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03FA9C712B9BBDB000C53A5A /* UTMConfigurationHostNetwork.swift */; };
 		03FA9C742B9BBDB000C53A5A /* UTMConfigurationHostNetwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03FA9C712B9BBDB000C53A5A /* UTMConfigurationHostNetwork.swift */; };
@@ -1643,6 +1644,7 @@
 		AD1000000000000000000002 /* kernel */ = {isa = PBXFileReference; lastKnownFileType = file; path = AndroidGuest/kernel; sourceTree = "<group>"; };
 		AD1000000000000000000004 /* initrd.img */ = {isa = PBXFileReference; lastKnownFileType = file; path = AndroidGuest/initrd.img; sourceTree = "<group>"; };
 		AD1000000000000000000006 /* android-local-guest.iso */ = {isa = PBXFileReference; lastKnownFileType = file; path = AndroidGuest/android-local-guest.iso; sourceTree = "<group>"; };
+		AD1000000000000000000008 /* android-home.state */ = {isa = PBXFileReference; lastKnownFileType = file; path = AndroidGuest/android-home.state; sourceTree = "<group>"; };
 		037DAA1C2B0B92580061ACB3 /* it */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = it; path = it.lproj/VMDisplayWindow.strings; sourceTree = "<group>"; };
 		037DAA1D2B0B92580061ACB3 /* it */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = it; path = it.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		037DAA1E2B0B92580061ACB3 /* it */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = it; path = it.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -2865,6 +2867,7 @@
 				AD1000000000000000000002 /* kernel */,
 				AD1000000000000000000004 /* initrd.img */,
 				AD1000000000000000000006 /* android-local-guest.iso */,
+				AD1000000000000000000008 /* android-home.state */,
 				FF0307532A84E3B70049979B /* QEMULauncher-InfoPlist.strings */,
 				CE50A41F2637BB200050430F /* Build.xcconfig */,
 				CE258ACC22715F8300E5A333 /* README.md */,
@@ -3498,6 +3501,7 @@
 				AD1000000000000000000001 /* kernel in Resources */,
 				AD1000000000000000000003 /* initrd.img in Resources */,
 				AD1000000000000000000005 /* android-local-guest.iso in Resources */,
+				AD1000000000000000000007 /* android-home.state in Resources */,
 				CEA45F64263519B5002FA97D /* Icons in Resources */,
 				CEA45F67263519B5002FA97D /* Localizable.strings in Resources */,
 				CEC1B00C2BBB211C0088119D /* PrivacyInfo.xcprivacy in Resources */,
