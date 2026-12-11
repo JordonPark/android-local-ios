@@ -12,7 +12,8 @@ ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "AndroidGuest"
 STATE = ASSETS / "android-home.state"
 REFERENCE = ASSETS / "android-home-reference.ppm"
-DEMO = "com.jordonpark.androidlocal.demo/.DemoActivity"
+DEMO_PACKAGE = "com.jordonpark.androidlocal.demo"
+DEMO = f"{DEMO_PACKAGE}/.DemoActivity"
 HOME = "am start -W -a android.intent.action.MAIN -c android.intent.category.HOME"
 ACTIVE_HOME = b"com.android.launcher3/"
 KERNEL_ARGS = ("root=/dev/ram0 vmalloc=192M quiet SETUPWIZARD=0 SRC= DATA="
@@ -118,23 +119,59 @@ def frame(monitor, work, filename):
     return pixels
 
 
+def has_home_background(frame_data):
+    # Sample the stock purple wallpaper between the launcher's search bar and dock.
+    _, dimensions, _, pixels = frame_data.split(b"\n", 3)
+    width, height = map(int, dimensions.split())
+    if len(pixels) != width * height * 3:
+        return False
+    samples = []
+    for row in range(3, 7):
+        for column in range(3, 8):
+            offset = 3 * (height * row // 10 * width + width * column // 10)
+            red, green, blue = pixels[offset:offset + 3]
+            samples.append(blue - green > 32 and red - green > 4)
+    return sum(samples) >= 15
+
+
+def capture_home_frame(monitor, work):
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        reference = frame(monitor, work, "reference.ppm")
+        if has_home_background(reference):
+            return reference
+        time.sleep(0.5)
+    raise RuntimeError("Android Launcher started without drawing its wallpaper")
+
+
 def capture(console, monitor, work, state):
     console.read_until(b"console:/ #", 90)
     console.command('while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done', 180)
-    # Do ART's first-boot compilation with the build host's accelerator.
+    console.command("settings put system screen_off_timeout 1800000")
+    # Warm the demo while leaving the running launcher and wallpaper service intact.
     # The offline image contains a fixed package set and has no app updates.
     console.command("setprop pm.dexopt.disable_bg_dexopt true; "
                     "cmd jobscheduler cancel android 801; cmd jobscheduler cancel android 800")
-    require(console.command("cmd package compile -m speed -a", 300), b"Success")
-    print("Finished Android package precompilation.", flush=True)
+    require(console.command(f"cmd package compile -m speed {DEMO_PACKAGE}", 120), b"Success")
+    print("Finished Local Demo precompilation.", flush=True)
     console.command("settings put global window_animation_scale 0; "
                     "settings put global transition_animation_scale 0; "
                     "settings put global animator_duration_scale 0")
     require(console.command(f"am start -W -n {DEMO}"), b"Status: ok")
+    console.command(f"am start -n {DEMO_PACKAGE}/.WallpaperSetupActivity")
+    require(console.command(
+        """for attempt in $(seq 1 20); do
+            result=$(logcat -d -s LocalWallpaperSetup:I '*:S')
+            case "$result" in *'Stock wallpaper installed'*) break ;; esac
+            sleep 1
+        done
+        echo "$result" """,
+        30,
+    ), b"Stock wallpaper installed")
     require(console.command(HOME), ACTIVE_HOME)
     require(console.command("dumpsys activity activities | grep mResumedActivity"), ACTIVE_HOME)
     console.command("while pidof dex2oat >/dev/null; do sleep 1; done", 120)
-    reference = frame(monitor, work, "reference.ppm")
+    reference = capture_home_frame(monitor, work)
     # Save a running state so an early QMP 'cont' on iOS also resumes after loading.
     monitor.command("migrate-set-parameters", **{"downtime-limit": 10000, "max-bandwidth": 2000000000})
     monitor.command("migrate", uri=f"file:{state}")
@@ -157,6 +194,8 @@ def validate(console, monitor, work, reference, check_demo):
             raise TimeoutError("QEMU did not resume the saved Android home")
         time.sleep(0.1)
     restored = frame(monitor, work, "home.ppm")
+    if not has_home_background(restored):
+        raise RuntimeError("The restored Android launcher is missing its wallpaper")
     # Allow the status clock and minor launcher animations to differ.
     baseline = reference[::16]
     different = sum(a != b for a, b in zip(baseline, restored[::16]))

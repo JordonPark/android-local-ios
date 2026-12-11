@@ -4,6 +4,7 @@
     android:versionCode="1"
     android:versionName="1.0">
     <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="28" />
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <application android:allowBackup="false"
         android:label="Local Demo"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
@@ -13,6 +14,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".WallpaperSetupActivity" android:exported="false" />
         <activity android:name=".PackageChangesUnavailableActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.INSTALL_PACKAGE" />

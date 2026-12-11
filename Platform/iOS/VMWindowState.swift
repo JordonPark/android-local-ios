@@ -56,7 +56,11 @@ struct VMWindowState: Identifiable {
     
     var displayViewSize: CGSize = .zero
     
+    #if WITH_ANDROID_GUEST
+    var isDisplayZoomLocked: Bool = true
+    #else
     var isDisplayZoomLocked: Bool = false
+    #endif
     
     var isKeyboardRequested: Bool = false
     
@@ -115,6 +119,9 @@ extension VMWindowState {
     mutating func resizeDisplayToFit(_ display: CSDisplay, size: CGSize = .zero) {
         let viewSize = displayViewSize
         let displaySize = size == .zero ? display.displaySize : size
+        guard viewSize.width > 0, viewSize.height > 0, displaySize.width > 0, displaySize.height > 0 else {
+            return
+        }
         let scaled = CGSize(width: viewSize.width / displaySize.width, height: viewSize.height / displaySize.height)
         let viewportScale = min(scaled.width, scaled.height)
         // persist this change in viewState
@@ -174,9 +181,14 @@ extension VMWindowState {
     }
     
     mutating func restoreWindow(from registryEntry: UTMRegistryEntry, device: Device?) {
-        guard case let .display(_, id) = device else {
+        guard case let .display(display, id) = device else {
             return
         }
+        #if WITH_ANDROID_GUEST
+        isDisplayZoomLocked = true
+        displayOrigin = .zero
+        resizeDisplayToFit(display)
+        #else
         let window = registryEntry.windowSettings[id] ?? UTMRegistryEntry.Window()
         displayScale = window.scale
         #if os(visionOS)
@@ -185,6 +197,7 @@ extension VMWindowState {
         displayOrigin = window.origin
         isDisplayZoomLocked = window.isDisplayZoomLocked
         isKeyboardRequested = window.isKeyboardVisible
+        #endif
         #endif
     }
 }

@@ -5075,6 +5075,7 @@
 				GCC_PREPROCESSOR_DEFINITIONS = (
 					"WITH_QEMU_TCI=1",
 					"WITH_SOLO_VM=1",
+					"WITH_ANDROID_GUEST=1",
 					"$(inherited)",
 				);
 				INFOPLIST_FILE = "Platform/iOS/Info-AndroidLocal.plist";
@@ -5117,6 +5118,7 @@
 				GCC_PREPROCESSOR_DEFINITIONS = (
 					"WITH_QEMU_TCI=1",
 					"WITH_SOLO_VM=1",
+					"WITH_ANDROID_GUEST=1",
 					"$(inherited)",
 				);
 				INFOPLIST_FILE = "Platform/iOS/Info-AndroidLocal.plist";

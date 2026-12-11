@@ -139,8 +139,31 @@ static const NSInteger kResizeTimeoutSecs = 5;
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
     self.delegate.displayViewSize = [self convertSizeToNative:self.view.bounds.size];
+#if WITH_ANDROID_GUEST
+    [self.delegate display:self.vmDisplay didResizeTo:self.vmDisplay.displaySize];
+#endif
     [self addObserver:self forKeyPath:@"vmDisplay.displaySize" options:(NSKeyValueObservingOptionNew | NSKeyValueObservingOptionInitial) context:nil];
 }
+
+#if WITH_ANDROID_GUEST
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    CGSize size = [self convertSizeToNative:self.view.bounds.size];
+    if (CGSizeEqualToSize(size, CGSizeZero) || CGSizeEqualToSize(size, self.delegate.displayViewSize)) {
+        return;
+    }
+    // SwiftUI can lay out the controller again without a rotation or guest mode change.
+    dispatch_async(dispatch_get_main_queue(), ^{
+        CGSize currentSize = [self convertSizeToNative:self.view.bounds.size];
+        if (CGSizeEqualToSize(currentSize, CGSizeZero) ||
+            CGSizeEqualToSize(currentSize, self.delegate.displayViewSize)) {
+            return;
+        }
+        self.delegate.displayViewSize = currentSize;
+        [self.delegate display:self.vmDisplay didResizeTo:self.vmDisplay.displaySize];
+    });
+}
+#endif
 
 - (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator {
     [super viewWillTransitionToSize:size withTransitionCoordinator:coordinator];
