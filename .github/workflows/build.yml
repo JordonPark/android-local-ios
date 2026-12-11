@@ -44,7 +44,7 @@ jobs:
         run: |
           export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
           python3 scripts/fetch_android_guest.py
-          bash scripts/build_android_home.sh "$RUNNER_TEMP/android-home-qemu"
+          bash scripts/build_android_home.sh "$RUNNER_TEMP/android-home-qemu" capture
       - uses: actions/upload-artifact@v4
         with:
           name: android-home-assets
@@ -56,6 +56,7 @@ jobs:
             AndroidGuest/initrd.img
             AndroidGuest/android-local-guest.iso
             AndroidGuest/android-home.state
+            AndroidGuest/android-home-reference.ppm
 
   ios:
     needs: android-home
@@ -117,6 +118,16 @@ jobs:
         with:
           path: sysroot-iOS-TCI-arm64
           key: ${{ steps.sysroot.outputs.cache-primary-key }}
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/android-home-arm-qemu
+          key: android-home-qemu-macos15-xcode26-${{ runner.arch }}-${{ hashFiles('patches/sources', 'scripts/build_android_home.sh', 'scripts/android_home_capture.patch') }}
+      - name: Verify Local Demo on the ARM threaded interpreter
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          brew install pkgconf glib pixman ninja
+          bash scripts/build_android_home.sh "$RUNNER_TEMP/android-home-arm-qemu" verify
       - name: Build iOS archive
         env:
           UPLOAD: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_to_testflight }}

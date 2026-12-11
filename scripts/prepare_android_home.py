@@ -11,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "AndroidGuest"
 STATE = ASSETS / "android-home.state"
+REFERENCE = ASSETS / "android-home-reference.ppm"
 DEMO = "com.jordonpark.androidlocal.demo/.DemoActivity"
 HOME = "am start -W -a android.intent.action.MAIN -c android.intent.category.HOME"
 ACTIVE_HOME = b"com.android.launcher3/"
@@ -148,7 +149,7 @@ def capture(console, monitor, work, state):
     raise TimeoutError("Saving the Android home state timed out")
 
 
-def validate(console, monitor, work, reference):
+def validate(console, monitor, work, reference, check_demo):
     started = time.monotonic()
     monitor.command("cont")
     while not monitor.command("query-status")["running"]:
@@ -162,11 +163,12 @@ def validate(console, monitor, work, reference):
     if len(restored) != len(reference) or different > len(baseline) * 0.1:
         raise RuntimeError("The restored display does not match the captured Android launcher")
     print(f"Restored Android display in {time.monotonic() - started:.2f}s after connecting QMP.", flush=True)
-    require(console.command(f"am start -W -n {DEMO}", 240), b"Status: ok")
-    print("Local Demo launched on the interpreter.", flush=True)
+    if check_demo:
+        require(console.command(f"am start -W -n {DEMO}", 240), b"Status: ok")
+        print("Local Demo launched on the interpreter.", flush=True)
 
 
-def run(qemu, firmware, state, reference=None):
+def run(qemu, firmware, state, reference=None, check_demo=True):
     capture_state = reference is None
     # Keep Unix socket paths short enough for macOS and Linux.
     with tempfile.TemporaryDirectory(prefix="android-home-", dir="/tmp") as scratch:
@@ -185,7 +187,7 @@ def run(qemu, firmware, state, reference=None):
                         if capture_state:
                             reference = capture(console, monitor, work, state)
                         else:
-                            validate(console, monitor, work, reference)
+                            validate(console, monitor, work, reference, check_demo)
                         monitor.command("quit")
                         vm.wait(timeout=10)
                         return reference
@@ -204,17 +206,25 @@ def run(qemu, firmware, state, reference=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--capture-qemu", type=Path, required=True)
+    parser.add_argument("--capture-qemu", type=Path)
     parser.add_argument("--interpreter-qemu", type=Path, required=True)
     parser.add_argument("--firmware", type=Path, required=True)
     args = parser.parse_args()
 
+    interpreter = args.interpreter_qemu.resolve()
+    firmware = args.firmware.resolve()
+    if args.capture_qemu is None:
+        run(interpreter, firmware, STATE, REFERENCE.read_bytes())
+        return
+
     pending = STATE.with_suffix(".state.tmp")
     pending.unlink(missing_ok=True)
     try:
-        reference = run(args.capture_qemu.resolve(), args.firmware.resolve(), pending)
-        run(args.interpreter_qemu.resolve(), args.firmware.resolve(), pending, reference)
+        reference = run(args.capture_qemu.resolve(), firmware, pending)
+        # Check portability here. The ARM threaded interpreter runs the demo test on macOS.
+        run(interpreter, firmware, pending, reference, check_demo=False)
         pending.replace(STATE)
+        REFERENCE.write_bytes(reference)
     finally:
         pending.unlink(missing_ok=True)
 
